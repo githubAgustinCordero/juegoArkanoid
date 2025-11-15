@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Arkanoid Moderno</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            color: #fff;
+            touch-action: none; /* Prevenir zoom y scroll en móvil */
+            user-select: none; /* Prevenir selección de texto */
+        }
+        
+        #gameContainer {
+            position: relative;
+            border-radius: 5px; /* Bordes menos redondeados */
+            background-color: #222; /* Fondo más oscuro */
+            padding: 10px; /* Menos padding */
+            width: 95vw;
+            max-width: 600px;
+        }
+        
+        canvas {
+            border-radius: 5px; /* Bordes menos redondeados */
+            background-color: #111; /* Fondo aún más oscuro */
+        }
+        
+        #ui {
+            position: absolute;
+            top: 10px; /* Menos espacio superior */
+            left: 10px; /* Menos espacio izquierdo */
+            color: #ddd; /* Color de texto más claro */
+            font-size: 14px; /* Tamaño de fuente más pequeño */
+            font-weight: bold;
+        }
+        
+        #gameOver, #victory {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #eee; /* Color de texto más claro */
+            font-size: 20px; /* Tamaño de fuente más pequeño */
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            background-color: rgba(0,0,0,0.8); /* Fondo más oscuro */
+            padding: 15px; /* Menos padding */
+            border-radius: 5px; /* Bordes menos redondeados */
+            border: 1px solid #888; /* Borde más sutil */
+        }
+        
+        button {
+            background-color: #555; /* Botones más oscuros */
+            border: none;
+            padding: 6px 12px; /* Aún menos padding */
+            color: white;
+            font-size: 12px; /* Aún más pequeño */
+            border-radius: 5px; /* Bordes menos redondeados */
+            cursor: pointer;
+            margin-top: 8px; /* Aún menos margen */
+            transition: background-color 0.3s ease;
+        }
+        
+        button:hover {
+            background-color: #777; /* Hover más sutil */
+        }
+
+        /* Estilos para los controles táctiles mejorados */
+        #touchControls {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+        }
+
+        .touchButton {
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 0;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            touch-action: manipulation;
+            transition: all 0.1s ease;
+        }
+
+        .touchButton:active {
+            background-color: rgba(255, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+
+        .touchButton:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Pantalla de inicio */
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        #startScreen h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 2px 2px 4px rgba(0,0,0,0.5), 0 0 20px rgba(255,255,255,0.5); }
+            to { text-shadow: 2px 2px 4px rgba(0,0,0,0.5), 0 0 40px rgba(255,255,255,0.8); }
+        }
+
+        #playButton {
+            background: linear-gradient(145deg, #4CAF50, #45a049);
+            border: none;
+            padding: 15px 30px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        #playButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+
+        #playButton:active {
+            transform: translateY(0);
+        }
+
+        .instructions {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 16px;
+            opacity: 0.8;
+            max-width: 400px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- Pantalla de inicio -->
+        <div id="startScreen">
+            <h1>ARKANOID</h1>
+            <button id="playButton" onclick="startGame()">▶ JUGAR</button>
+            <div class="instructions">
+                <p>Usa las flechas del teclado o los botones táctiles para mover la paleta</p>
+                <p>Rompe todos los bloques para ganar el nivel</p>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="ui">
+            <div>Puntos: <span id="score">0</span></div>
+            <div>Vidas: <span id="lives">3</span></div>
+            <div>Nivel: <span id="level">1</span></div>
+        </div>
+        <div id="gameOver">
+            <div>¡GAME OVER!</div>
+            <button onclick="restartGame()">Reiniciar</button>
+        </div>
+        <div id="victory">
+            <div>¡VICTORIA!</div>
+            <div style="font-size: 18px; margin-top: 10px;">¡Has completado el nivel!</div>
+            <button onclick="nextLevel()">Siguiente Nivel</button>
+        </div>
+
+        <!-- Controles táctiles mejorados -->
+        <div id="touchControls">
+            <button class="touchButton" 
+                    ontouchstart="handleTouchStart('ArrowLeft')" 
+                    ontouchend="handleTouchEnd('ArrowLeft')"
+                    onmousedown="handleTouchStart('ArrowLeft')" 
+                    onmouseup="handleTouchEnd('ArrowLeft')">←</button>
+            <button class="touchButton" 
+                    ontouchstart="handleTouchStart('ArrowRight')" 
+                    ontouchend="handleTouchEnd('ArrowRight')"
+                    onmousedown="handleTouchStart('ArrowRight')" 
+                    onmouseup="handleTouchEnd('ArrowRight')">→</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Estado del juego
+        let gameState = {
+            score: 0,
+            lives: 3,
+            level: 1,
+            gameRunning: false,
+            gameStarted: false,
+            keys: {}
+        };
+        
+        // Partículas
+        let particles = [];
+        
+        // Paddle
+        const paddle = {
+            x: canvas.width / 2 - 60,
+            y: canvas.height - 30,
+            width: 120,
+            height: 15,
+            speed: 8,
+            gradient: null
+        };
+        
+        // Pelota
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 8,
+            dx: 4,
+            dy: -4,
+            speed: 4,
+            trail: []
+        };
+        
+        // Bloques
+        let blocks = [];
+        
+        // Inicializar gradientes
+        function initGradients() {
+            // Gradiente para paddle
+            paddle.gradient = ctx.createLinearGradient(0, paddle.y, 0, paddle.y + paddle.height);
+            paddle.gradient.addColorStop(0, '#888'); // Gris claro
+            paddle.gradient.addColorStop(0.5, '#666'); // Gris
+            paddle.gradient.addColorStop(1, '#444'); // Gris oscuro
+        }
+        
+        // Clase Partícula
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.dx = (Math.random() - 0.5) * 6;
+                this.dy = (Math.random() - 0.5) * 6;
+                this.life = 1;
+                this.decay = Math.random() * 0.02 + 0.01;
+                this.size = Math.random() * 3 + 1;
+                this.color = color;
+            }
+            
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+                this.life -= this.decay;
+                this.size *= 0.98;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // Función para generar un color aleatorio
+        function getRandomColor() {
+            const letters = '0123456789ABCDEF';
+            let color = '#';
+            for (let i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+        
+        // Crear bloques con generación aleatoria
+        function createBlocks() {
+            blocks = [];
+            const maxRows = 6;
+            const cols = 10;
+            const blockWidth = 70;
+            const blockHeight = 25;
+            const padding = 5;
+            const offsetX = (canvas.width - (cols * (blockWidth + padding) - padding)) / 2;
+            const offsetY = 80;
+            
+            // Generar número aleatorio de filas (entre 3 y 6)
+            const rows = Math.floor(Math.random() * 4) + 3;
+            
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    // Probabilidad aleatoria de que exista un bloque en esta posición
+                    const blockExists = Math.random() > 0.1; // 90% probabilidad de existir
+                    
+                    if (blockExists) {
+                        const block = {
+                            x: offsetX + col * (blockWidth + padding),
+                            y: offsetY + row * (blockHeight + padding),
+                            width: blockWidth,
+                            height: blockHeight,
+                            destroyed: false,
+                            color: [getRandomColor(), getRandomColor()],
+                            points: (rows - row) * 10,
+                            glowIntensity: Math.random() * 0.5 + 0.5,
+                            powerup: Math.random() < 0.15 // 15% de probabilidad de tener powerup
+                        };
+                        blocks.push(block);
+                    }
+                }
+            }
+            
+            // Asegurar que hay al menos 20 bloques
+            if (blocks.length < 20) {
+                createBlocks(); // Regenerar si hay muy pocos bloques
+            }
+        }
+        
+        // Dibujar paddle con efectos
+        function drawPaddle() {
+            // Sombra
+            ctx.shadowColor = '#888';
+            ctx.shadowBlur = 5;
+            
+            // Gradiente
+            const gradient = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x, paddle.y + paddle.height);
+            gradient.addColorStop(0, '#888');
+            gradient.addColorStop(0.5, '#666');
+            gradient.addColorStop(1, '#444');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+            
+            // Brillo superior
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height / 3);
+            
+            ctx.shadowBlur = 0;
+        }
+        
+        // Dibujar pelota con trail
+        function drawBall() {
+            // Añadir posición al trail
+            ball.trail.push({x: ball.x, y: ball.y});
+            if (ball.trail.length > 10) {
+                ball.trail.shift();
+            }
+            
+            // Dibujar trail
+            for (let i = 0; i < ball.trail.length; i++) {
+                const alpha = i / ball.trail.length;
+                ctx.save();
+                ctx.globalAlpha = alpha * 0.2;
+                ctx.fillStyle = '#888';
+                ctx.beginPath();
+                ctx.arc(ball.trail[i].x, ball.trail[i].y, ball.radius * alpha, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // Pelota principal con glow
+            ctx.shadowColor = '#888';
+            ctx.shadowBlur = 5;
+            
+            const gradient = ctx.createRadialGradient(
+                ball.x - ball.radius/3, ball.y - ball.radius/3, 0,
+                ball.x, ball.y, ball.radius
+            );
+            gradient.addColorStop(0, '#fff');
+            gradient.addColorStop(0.3, '#888');
+            gradient.addColorStop(1, '#666');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+        }
+        
+        // Dibujar bloques
+        function drawBlocks() {
+            blocks.forEach(block => {
+                if (!block.destroyed) {
+                    // Glow effect
+                    ctx.shadowColor = block.color[0];
+                    ctx.shadowBlur = 5 + Math.sin(Date.now() * 0.005 + block.x * 0.01) * 2;
+                    
+                    // Gradiente del bloque
+                    const gradient = ctx.createLinearGradient(
+                        block.x, block.y, block.x, block.y + block.height
+                    );
+                    gradient.addColorStop(0, block.color[0]);
+                    gradient.addColorStop(1, block.color[1]);
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(block.x, block.y, block.width, block.height);
+                    
+                    // Brillo superior
+                    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                    ctx.fillRect(block.x, block.y, block.width, block.height / 4);
+                    
+                    // Borde
+                    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(block.x, block.y, block.width, block.height);
+                }
+            });
+            ctx.shadowBlur = 0;
+        }
+        
+        // Crear explosión de partículas
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 5; i++) { // Menos partículas
+                particles.push(new Particle(x, y, color));
+            }
+        }
+        
+        // Actualizar partículas
+        function updateParticles() {
+            particles = particles.filter(particle => {
+                particle.update();
+                return particle.life > 0;
+            });
+        }
+        
+        // Dibujar partículas
+        function drawParticles() {
+            particles.forEach(particle => particle.draw());
+        }
+
+        // Powerups
+        let powerups = [];
+
+        function createPowerup(x, y) {
+            const powerup = {
+                x: x,
+                y: y,
+                size: 10,
+                type: Math.random() < 0.5 ? 'increase' : 'extraLife',
+                life: 5
+            };
+            powerups.push(powerup);
+        }
+
+        function updatePowerups() {
+            powerups = powerups.filter(powerup => {
+                powerup.y += 2; // Caer hacia abajo
+                powerup.life -= 0.1;
+                return powerup.life > 0;
+            });
+        }
+
+        function drawPowerups() {
+            powerups.forEach(powerup => {
+                ctx.fillStyle = powerup.type === 'increase' ? 'rgba(0,255,0,0.7)' : 'rgba(0,0,255,0.7)';
+                ctx.beginPath();
+                ctx.arc(powerup.x, powerup.y, powerup.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function applyPowerup(type) {
+            if (type === 'increase') {
+                paddle.width += 20;
+                setTimeout(() => {
+                    paddle.width -= 20;
+                }, 5000);
+            } else if (type === 'extraLife') {
+                gameState.lives++;
+            }
+        }
+        
+        // Detectar colisiones
+        function detectCollisions() {
+            // Pelota con paredes
+            if (ball.x - ball.radius <= 0 || ball.x + ball.radius >= canvas.width) {
+                ball.dx = -ball.dx;
+                createExplosion(ball.x, ball.y, '#888');
+            }
+            if (ball.y - ball.radius <= 0) {
+                ball.dy = -ball.dy;
+                createExplosion(ball.x, ball.y, '#888');
+            }
+            
+            // Pelota con paddle
+            if (ball.y + ball.radius >= paddle.y &&
+                ball.y - ball.radius <= paddle.y + paddle.height &&
+                ball.x >= paddle.x && ball.x <= paddle.x + paddle.width) {
+                
+                // Cambiar ángulo según donde golpee
+                const hitPos = (ball.x - paddle.x) / paddle.width;
+                ball.dx = (hitPos - 0.5) * 8;
+                ball.dy = -Math.abs(ball.dy);
+                createExplosion(ball.x, ball.y, '#888');
+            }
+            
+            // Pelota con bloques
+            blocks.forEach(block => {
+                if (!block.destroyed &&
+                    ball.x + ball.radius >= block.x &&
+                    ball.x - ball.radius <= block.x + block.width &&
+                    ball.y + ball.radius >= block.y &&
+                    ball.y - ball.radius <= block.y + block.height) {
+                    
+                    block.destroyed = true;
+                    ball.dy = -ball.dy;
+                    gameState.score += block.points;
+                    
+                    createExplosion(
+                        block.x + block.width / 2,
+                        block.y + block.height / 2,
+                        block.color[0]
+                    );
+
+                    if (block.powerup) {
+                        createPowerup(block.x + block.width / 2, block.y);
+                    }
+                }
+            });
+            
+            // Pelota perdida
+            if (ball.y - ball.radius > canvas.height) {
+                gameState.lives--;
+                if (gameState.lives <= 0) {
+                    gameOver();
+                } else {
+                    resetBall();
+                }
+            }
+            
+            // Victoria
+            if (blocks.every(block => block.destroyed)) {
+                victory();
+            }
+
+            // Colisiones con powerups
+            powerups.forEach(powerup => {
+                if (
+                    ball.x + ball.radius >= powerup.x - powerup.size &&
+                    ball.x - ball.radius <= powerup.x + powerup.size &&
+                    ball.y + ball.radius >= powerup.y - powerup.size &&
+                    ball.y - ball.radius <= powerup.y + powerup.size
+                ) {
+                    applyPowerup(powerup.type);
+                    powerup.life = 0; // Destruir powerup al recoger
+                }
+            });
+        }
+        
+        // Reiniciar pelota
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * ball.speed;
+            ball.dy = -ball.speed;
+            ball.trail = [];
+        }
+        
+        // Game Over
+        function gameOver() {
+            gameState.gameRunning = false;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // Victoria
+        function victory() {
+            gameState.gameRunning = false;
+            document.getElementById('victory').style.display = 'block';
+        }
+        
+        // Reiniciar juego
+        function restartGame() {
+            gameState.score = 0;
+            gameState.lives = 3;
+            gameState.level = 1;
+            gameState.gameRunning = false;
+            gameState.gameStarted = false;
+            particles = [];
+            powerups = [];
+            ball.speed = 4;
+            paddle.width = 120;
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('victory').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'flex';
+            paddle.x = canvas.width / 2 - paddle.width / 2;
+        }
+        
+        // Siguiente nivel con generación aleatoria
+        function nextLevel() {
+            gameState.level++;
+            gameState.gameRunning = true;
+            document.getElementById('victory').style.display = 'none';
+            
+            // Crear nuevo nivel aleatorio
+            createBlocks();
+            resetBall();
+            paddle.x = canvas.width / 2 - paddle.width / 2;
+            
+            // Aumentar dificultad gradualmente
+            if (gameState.level % 3 === 0) {
+                ball.speed += 0.3;
+            }
+            
+            // Resetear powerups del nivel anterior
+            powerups = [];
+        }
+        
+        // Funciones mejoradas para controles táctiles
+        function handleTouchStart(key) {
+            gameState.keys[key] = true;
+        }
+
+        function handleTouchEnd(key) {
+            gameState.keys[key] = false;
+        }
+
+        // Prevenir comportamiento por defecto en móviles
+        document.addEventListener('touchstart', (e) => {
+            if (e.target.classList.contains('touchButton')) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchend', (e) => {
+            if (e.target.classList.contains('touchButton')) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchmove', (e) => {
+            e.preventDefault(); // Prevenir scroll en toda la página
+        }, { passive: false });
+
+        // Prevenir zoom con doble toque
+        let lastTouchEnd = 0;
+        document.addEventListener('touchend', function (event) {
+            const now = (new Date()).getTime();
+            if (now - lastTouchEnd <= 300) {
+                event.preventDefault();
+            }
+            lastTouchEnd = now;
+        }, false);
+
+        // Función para iniciar el juego
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            gameState.gameStarted = true;
+            gameState.gameRunning = true;
+            createBlocks();
+            resetBall();
+        }
+
+        // Controles
+        document.addEventListener('keydown', (e) => {
+            gameState.keys[e.key] = true;
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            gameState.keys[e.key] = false;
+        });
+        
+        // Actualizar paddle
+        function updatePaddle() {
+            if (gameState.keys['ArrowLeft'] && paddle.x > 0) {
+                paddle.x -= paddle.speed;
+            }
+            if (gameState.keys['ArrowRight'] && paddle.x < canvas.width - paddle.width) {
+                paddle.x += paddle.speed;
+            }
+        }
+        
+        // Actualizar pelota
+        function updateBall() {
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+        }
+        
+        // Actualizar UI
+        function updateUI() {
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('lives').textContent = gameState.lives;
+            document.getElementById('level').textContent = gameState.level;
+        }
+        
+        // Dibujar fondo con efectos
+        function drawBackground() {
+            // Estrellas/partículas de fondo
+            ctx.fillStyle = 'rgba(0,0,0,0.1)'; // Fondo semi-transparente
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        // Bucle principal del juego
+        function gameLoop() {
+            // Limpiar canvas
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            
+            if (gameState.gameRunning && gameState.gameStarted) {
+                updatePaddle();
+                updateBall();
+                detectCollisions();
+                updatePowerups();
+            }
+            
+            updateParticles();
+            
+            // Solo dibujar elementos del juego si ha comenzado
+            if (gameState.gameStarted) {
+                drawBlocks();
+                drawPaddle();
+                drawBall();
+                drawPowerups();
+            }
+            
+            drawParticles();
+            updateUI();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Inicializar juego
+        function initGame() {
+            initGradients();
+            // No crear bloques al inicio, esperar a que se presione play
+            gameLoop();
+        }
+        
+        initGame();
+    </script>
+</body>
+</html>
